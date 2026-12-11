@@ -3,7 +3,7 @@ import { createAnnouncement, deleteAnnouncement, updateAnnouncement } from "@/ap
 import Link from "next/link";
 import { createDemoAnnouncements } from "@/lib/demo-content";
 
-type Announcement = { id: string; title: string; summary: string | null; content: string; scope: string; department: string | null; author_department: string | null; target_department: string | null; announcement_type: string; is_pinned: boolean; is_published: boolean; published_on: string | null; created_at: string; is_demo?: boolean };
+type Announcement = { id: string; title: string; summary: string | null; content: string; scope: string; department: string | null; author_department: string | null; target_department: string | null; announcement_type: string; is_pinned: boolean; is_published?: boolean; published_on: string | null; created_at: string; is_demo?: boolean };
 const units = ["會長", "副會長", "執秘", "總務", "體育股", "美宣股", "器材股", "活動股", "資訊股"];
 
 export default async function AnnouncementsPage({ searchParams }: { searchParams: Promise<{ q?: string; department?: string; page?: string }> }) {
