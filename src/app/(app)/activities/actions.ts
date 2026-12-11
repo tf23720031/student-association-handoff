@@ -16,11 +16,17 @@ function integer(formData: FormData, key: string, fallback = 0) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-async function requireAdmin() {
+async function requireAuthenticated() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("請先登入");
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  if (!user) throw new Error("請先登入後再新增資料");
+  return supabase;
+}
+
+async function requireAdmin() {
+  const supabase = await requireAuthenticated();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user!.id).single();
   if (profile?.role !== "admin") throw new Error("只有管理者可以修改工作架構");
   return supabase;
 }
@@ -401,7 +407,7 @@ export async function updateCollaborationStatus(formData: FormData) {
 }
 
 export async function createAnnouncement(formData: FormData) {
-  const supabase = await requireAdmin();
+  const supabase = await requireAuthenticated();
   const scope = value(formData, "scope");
   const assistance = formData.getAll("assistanceDepartment").map(String).join(",");
   const { error } = await supabase.from("announcements").insert({
@@ -439,8 +445,11 @@ export async function deleteAnnouncement(formData: FormData) {
 }
 
 export async function createCalendarActivity(formData: FormData) {
-  const supabase = await requireAdmin();
+  const supabase = await requireAuthenticated();
   const termId = value(formData, "termId");
+  const { data: currentTerm } = await supabase.from("terms").select("id")
+    .eq("id", termId).eq("is_current", true).maybeSingle();
+  if (!currentTerm) throw new Error("找不到目前學年度，請重新整理後再新增活動");
   const { error } = await supabase.from("activities").insert({
     term_id: termId,
     name: value(formData, "name"),
