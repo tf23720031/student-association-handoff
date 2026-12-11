@@ -130,7 +130,9 @@ create or replace function public.guard_handover_record_identity()
 returns trigger
 language plpgsql
 set search_path = ''
-as $$
+as $
+declare
+  expected_department text;
 begin
   if tg_op = 'UPDATE' and (
      new.term_id <> old.term_id
@@ -140,18 +142,20 @@ begin
   ) then
     raise exception 'Handover record identity cannot be changed.';
   end if;
-  if new.department_id in ('president', 'vice-president', 'secretary', 'general-affairs', 'sports', 'design', 'equipment', 'activities', 'information')
-    and new.department is distinct from case new.department_id
-      when 'president' then '會長'
-      when 'vice-president' then '副會長'
-      when 'secretary' then '執秘'
-      when 'general-affairs' then '總務'
-      when 'sports' then '體育股'
-      when 'design' then '美宣股'
-      when 'equipment' then '器材股'
-      when 'activities' then '活動股'
-      when 'information' then '資訊股'
-    end then
+  expected_department := case new.department_id
+    when 'president' then '會長'
+    when 'vice-president' then '副會長'
+    when 'secretary' then '執秘'
+    when 'general-affairs' then '總務'
+    when 'sports' then '體育股'
+    when 'design' then '美宣股'
+    when 'equipment' then '器材股'
+    when 'activities' then '活動股'
+    when 'information' then '資訊股'
+    else null
+  end;
+  if expected_department is not null
+    and new.department is distinct from expected_department then
     raise exception 'Handover department ID and label do not match.';
   end if;
   if new.activity_id is not null and not exists (
