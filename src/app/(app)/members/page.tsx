@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { createMember, updateMember } from "./actions";
+import { createMember, setProfileRole, updateMember } from "./actions";
 
 const departments = ["會長", "副會長", "執秘", "總務", "體育股", "美宣股", "器材股", "活動股", "資訊股"];
 type Member = { id: string; name: string; department_role: string | null; profile_id: string | null; is_active: boolean };
-type Profile = { id: string; display_name: string; department_role: string | null };
+type Profile = { id: string; display_name: string; department_role: string | null; role: "member" | "admin" };
 
 export default async function MembersPage() {
   const supabase = await createClient();
@@ -19,7 +19,7 @@ export default async function MembersPage() {
 
   const [{ data: members }, { data: profiles }] = await Promise.all([
     supabase.from("members").select("id, name, department_role, profile_id, is_active").eq("term_id", term.id).order("department_role").order("name"),
-    supabase.from("profiles").select("id, display_name, department_role").order("display_name"),
+    supabase.from("profiles").select("id, display_name, department_role, role").order("display_name"),
   ]);
   const accountOptions = (profiles ?? []) as Profile[];
   return <main className="page-wrap members-page">
@@ -44,6 +44,15 @@ export default async function MembersPage() {
         </form>
       </details>)}
       {!members?.length && <p className="empty-inline">目前屆別還沒有成員，使用上方表單新增。</p>}
+    </section>
+    <section className="member-role-management">
+      <div className="detail-hero"><h2>帳號權限</h2><p>設定哪些帳號可以管理成員、公告與工作架構。</p></div>
+      <div className="member-access-list">{accountOptions.map((account) => <form action={setProfileRole} className="member-access-row" key={account.id}>
+        <input type="hidden" name="profileId" value={account.id} />
+        <div><strong>{account.display_name}</strong><small>{account.department_role || "尚未設定職位"} · {account.role === "admin" ? "管理員" : "一般成員"}</small></div>
+        <select name="role" defaultValue={account.role} aria-label={account.display_name + "的網站權限"}><option value="member">一般成員</option><option value="admin">管理員</option></select>
+        <button className="button" type="submit">儲存權限</button>
+      </form>)}</div>
     </section>
   </main>;
 }

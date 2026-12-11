@@ -44,3 +44,24 @@ export async function updateMember(formData: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/members"); revalidatePath("/activities"); revalidatePath("/history");
 }
+
+export async function setProfileRole(formData: FormData) {
+  const supabase = await requireAdmin();
+  const profileId = field(formData, "profileId");
+  const role = field(formData, "role");
+  if (!profileId || !["member", "admin"].includes(role)) throw new Error("帳號或權限設定無效");
+
+  const { data: target } = await supabase.from("profiles").select("role").eq("id", profileId).maybeSingle();
+  if (!target) throw new Error("找不到這個網站帳號");
+  if (target.role === "admin" && role === "member") {
+    const { count, error: countError } = await supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin");
+    if (countError) throw new Error(countError.message);
+    if ((count ?? 0) <= 1) throw new Error("系統至少要保留一位管理員，無法移除最後一位管理員權限");
+  }
+
+  const { error } = await supabase.from("profiles").update({ role }).eq("id", profileId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/members");
+  revalidatePath("/activities");
+  revalidatePath("/announcements");
+}
