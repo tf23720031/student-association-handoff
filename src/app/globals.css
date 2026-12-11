@@ -8006,3 +8006,11 @@ body:has(.auth-arch-stage) .global-sound-toggle{top:max(16px,env(safe-area-inset
 @media (prefers-reduced-motion: reduce) {
   .login-shell .curtain-light { animation: none; transition: none; }
 }
+
+
+/* Make current location and sign-out action legible in the shared navigation. */
+.app-header nav a.is-active { border-bottom-color: #cf7898; color: #a8486e; }
+.app-header .account button.logout-action { width: auto; min-width: 64px; height: 38px; padding: 0 12px; border-radius: 999px; font-size: 12px; letter-spacing: .08em; cursor: pointer; }
+@media (max-width: 640px) {
+  .app-header .account button.logout-action { width: auto; min-width: 56px; height: 32px; padding: 0 10px; }
+}
