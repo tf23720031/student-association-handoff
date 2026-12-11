@@ -34,7 +34,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     <div className="form-row">
       <label>公告類型<select name="announcementType" defaultValue={item?.announcement_type ?? "general"}><option value="general">一般公告</option><option value="notice">重要通知</option><option value="coordination">統籌協調</option><option value="collaboration">協作需求</option></select></label>
       <label>發布範圍<select name="scope" defaultValue={item?.scope ?? "all"}><option value="all">全會</option><option value="department">指定股別</option></select></label>
-      <label>指定股別<select name="department" defaultValue={item?.department ?? ""}><option value="">全會</option>{units.map((unit) => <option key={unit}>{unit}</option>)}</select></label>
+      <label>指定股別<select name="department" defaultValue={item?.department ?? item?.author_department ?? "會長"}><option value="" disabled>選擇股別</option>{units.map((unit) => <option key={unit}>{unit}</option>)}</select></label>
       <fieldset className="assistance-checks"><legend>需要哪些單位協助？</legend>{units.map((unit) => <label key={unit}><input type="checkbox" name="assistanceDepartment" value={unit} defaultChecked={item?.target_department?.split(",").includes(unit)} />{unit}</label>)}</fieldset>
       <input name="publishedOn" type="date" defaultValue={item?.published_on ?? new Date().toISOString().slice(0, 10)} />
       <label><input type="checkbox" name="isPinned" defaultChecked={item?.is_pinned} /> 置頂</label>
