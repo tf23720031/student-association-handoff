@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { resolvedDepartment } from "@/lib/activity-departments";
 
 const taskStatuses = new Set(["todo", "in_progress", "blocked", "completed"]);
 const taskPriorities = new Set(["low", "medium", "high", "urgent"]);
@@ -345,29 +346,58 @@ export async function updateActivityDriveLink(formData: FormData) {
   revalidatePath("/history");
 }
 
+async function requireDepartmentMember(termId: string, department: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("請先登入");
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (profile?.role === "admin") return supabase;
+  const { data: membership } = await supabase.from("members").select("id")
+    .eq("term_id", termId).eq("profile_id", user.id).eq("department_role", department).eq("is_active", true).maybeSingle();
+  if (!membership) throw new Error("只有活動主責股的在任成員可以發起協作");
+  return supabase;
+}
+
 export async function createCollaborationRequest(formData: FormData) {
   const activityId = value(formData, "activityId");
-  const supabase = await ensureEditableActivity(activityId);
+  const supabase = await createClient();
+  const { data: activity } = await supabase.from("activities").select("id, term_id, name, department, status").eq("id", activityId).maybeSingle();
+  if (!activity || activity.status === "archived") throw new Error("找不到可協作的本屆活動");
+  const ownerDepartment = value(formData, "ownerDepartment");
+  if (resolvedDepartment(activity.department, activity.name) !== ownerDepartment) throw new Error("主責股與活動資料不一致");
+  await requireDepartmentMember(activity.term_id, ownerDepartment);
+  const supportDepartment = value(formData, "supportDepartment");
+  if (!supportDepartment || supportDepartment === ownerDepartment) throw new Error("請選擇不同於主責股的協助股別");
   const { error } = await supabase.from("collaboration_requests").insert({
-    activity_id: activityId,
-    owner_department: value(formData, "ownerDepartment"),
-    support_department: value(formData, "supportDepartment"),
-    description: value(formData, "description"),
-    requested_date: optional(formData, "requestedDate"),
-    note: optional(formData, "note"),
+    activity_id: activityId, owner_department: ownerDepartment, support_department: supportDepartment,
+    description: value(formData, "description"), requested_date: optional(formData, "requestedDate"), note: optional(formData, "note"),
   });
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard"); revalidatePath("/activities"); revalidatePath(`/activities/${activityId}`);
 }
 
 export async function updateCollaborationStatus(formData: FormData) {
-  const activityId = value(formData, "activityId");
-  const supabase = await ensureEditableActivity(activityId);
+  const requestId = value(formData, "requestId");
+  const supabase = await createClient();
+  const { data: request } = await supabase.from("collaboration_requests")
+    .select("activity_id, owner_department, support_department").eq("id", requestId).maybeSingle();
+  if (!request) throw new Error("找不到協作需求");
+  const { data: activity } = await supabase.from("activities").select("term_id, status").eq("id", request.activity_id).maybeSingle();
+  if (!activity || activity.status === "archived") throw new Error("歷屆協作紀錄為唯讀");
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("請先登入");
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (profile?.role !== "admin") {
+    const { data: memberships } = await supabase.from("members").select("department_role")
+      .eq("term_id", activity.term_id).eq("profile_id", user.id).eq("is_active", true);
+    const roles = (memberships ?? []).map((item: { department_role: string | null }) => item.department_role);
+    if (!roles.includes(request.owner_department) && !roles.includes(request.support_department)) throw new Error("只有主責股或協助股成員可以更新協作進度");
+  }
   const status = value(formData, "status");
   if (!["待確認", "已確認", "本屆不需要"].includes(status)) throw new Error("無效的協作狀態");
-  const { error } = await supabase.from("collaboration_requests").update({ status, note: optional(formData, "note") }).eq("id", value(formData, "requestId"));
+  const { error } = await supabase.from("collaboration_requests").update({ status, note: optional(formData, "note") }).eq("id", requestId);
   if (error) throw new Error(error.message);
-  revalidatePath("/dashboard"); revalidatePath("/activities"); revalidatePath(`/activities/${activityId}`);
+  revalidatePath("/dashboard"); revalidatePath("/activities"); revalidatePath(`/activities/${request.activity_id}`);
 }
 
 export async function createAnnouncement(formData: FormData) {
@@ -381,6 +411,7 @@ export async function createAnnouncement(formData: FormData) {
     author_department: optional(formData, "authorDepartment"), target_department: assistance || optional(formData, "targetDepartment"),
     published_on: optional(formData, "publishedOn") ?? new Date().toISOString().slice(0, 10),
     is_pinned: formData.get("isPinned") === "on",
+    is_published: formData.get("isPublished") === "on",
   });
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard"); revalidatePath("/announcements");
@@ -394,7 +425,7 @@ export async function updateAnnouncement(formData: FormData) {
   const { error } = await supabase.from("announcements").update({
     title: value(formData, "title"), summary: optional(formData, "summary"), content: value(formData, "content"), announcement_type: value(formData, "announcementType") || "general",
     scope: scope === "department" ? "department" : "all", department: scope === "department" ? optional(formData, "department") : null,
-    author_department: optional(formData, "authorDepartment"), target_department: assistance || optional(formData, "targetDepartment"), published_on: optional(formData, "publishedOn") ?? new Date().toISOString().slice(0, 10), is_pinned: formData.get("isPinned") === "on",
+    author_department: optional(formData, "authorDepartment"), target_department: assistance || optional(formData, "targetDepartment"), published_on: optional(formData, "publishedOn") ?? new Date().toISOString().slice(0, 10), is_pinned: formData.get("isPinned") === "on", is_published: formData.get("isPublished") === "on",
   }).eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard"); revalidatePath("/announcements");

@@ -10,7 +10,7 @@ export default async function DashboardPage() {
   const supabase = await createClient();
   const [{ data: activities }, { data: announcements }] = await Promise.all([
     supabase.from("activities").select("id, name, department, description, status, activity_date, phases(tasks(status))").neq("status", "archived").order("activity_date", { ascending: true }),
-    supabase.from("announcements").select("id, title, summary, content, department, author_department, target_department, announcement_type, is_pinned, published_on, created_at").order("published_on", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(3),
+    supabase.from("announcements").select("id, title, summary, content, department, author_department, target_department, announcement_type, is_pinned, published_on, created_at").eq("is_published", true).order("published_on", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(3),
   ]);
   const realActivities = (activities ?? []) as Activity[];
   const list = realActivities.length ? realActivities : [createDemoActivity()];

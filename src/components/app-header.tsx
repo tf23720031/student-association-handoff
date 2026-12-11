@@ -16,6 +16,7 @@ export function AppHeader({ name, role, authenticated }: { name: string; role: s
         <Link href="/announcements" className={active("/announcements") ? "is-active" : ""}>公告欄</Link>
         <Link href="/activities" className={active("/activities") ? "is-active" : ""}>本屆工作</Link>
         <Link href="/history" className={active("/history") ? "is-active" : ""}>交接紀錄</Link>
+        {authenticated && role === "admin" && <Link href="/members" className={active("/members") ? "is-active" : ""}>成員管理</Link>}
       </nav>
       <div className="account">
         {authenticated ? <>

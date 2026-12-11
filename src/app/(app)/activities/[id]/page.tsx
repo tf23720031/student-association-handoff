@@ -11,6 +11,7 @@ import {
   updateTask, updateTaskStatus,
   updateArchivedTask, updateArchivedPhase, createArchivedPhase,
   updateActivityDriveLink, deleteArchivedPhase,
+  createCollaborationRequest, updateCollaborationStatus,
 } from "../actions";
 
 type ChecklistItem = { id: string; content: string; is_completed: boolean; position: number };
@@ -34,7 +35,9 @@ type Activity = {
   equipment: Equipment[]; document_links: { id: string; name: string; url: string; document_type: string; description: string | null; handover_note: string | null }[]; experiences: Experience[];
   handover_entries?: HandoverEntry[];
 };
-type Member = { id: string; name: string };
+type Member = { id: string; name: string; department_role?: string | null; profile_id?: string | null; is_active?: boolean };
+type CollaborationRequest = { id: string; activity_id: string; owner_department: string; support_department: string; description: string; requested_date: string | null; status: string; note: string | null };
+const workDepartments = ["會長", "副會長", "執秘", "總務", "體育股", "美宣股", "器材股", "活動股", "資訊股"];
 
 const statusLabel: Record<string, string> = { todo: "待確認", in_progress: "待確認", blocked: "待確認", completed: "已處理", not_applicable: "本屆不採用" };
 
@@ -57,9 +60,9 @@ export default async function ActivityDetailPage({ params, searchParams }: { par
     `).eq("id", id).order("position", { referencedTable: "activity_schedule_items", ascending: true }).order("position", { referencedTable: "phases", ascending: true }).single();
   if (!data) notFound();
   const activity = data as unknown as Activity;
-  const [{ data: profile }, { data: members }, { data: sourceData }, { data: handoverEntries }] = await Promise.all([
+  const [{ data: profile }, { data: members }, { data: sourceData }, { data: handoverEntries }, { data: collaborationRows }] = await Promise.all([
     user ? supabase.from("profiles").select("role").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null }),
-    user ? supabase.from("members").select("id, name").eq("term_id", activity.term_id).order("name") : Promise.resolve({ data: [] }),
+    user ? supabase.from("members").select("id, name, department_role, profile_id, is_active").eq("term_id", activity.term_id).order("name") : Promise.resolve({ data: [] }),
     activity.source_activity_id ? supabase.from("activities").select(`
       id, name, department, activity_date, terms(name, ordinal),
       activity_schedule_items(id, name, starts_at, ends_at, venue, note, position),
@@ -68,11 +71,18 @@ export default async function ActivityDetailPage({ params, searchParams }: { par
       phases(id, tasks(id, name, experiences(id, task_id, kind, content)))
     `).eq("id", activity.source_activity_id).single() : Promise.resolve({ data: null }),
     supabase.from("handover_entries").select("id, kind, content, created_at").eq("activity_id", activity.id).order("created_at", { ascending: false }),
+    user ? supabase.from("collaboration_requests").select("id, activity_id, owner_department, support_department, description, requested_date, status, note").eq("activity_id", activity.id).order("requested_date", { ascending: true, nullsFirst: true }) : Promise.resolve({ data: [] }),
   ]);
   activity.handover_entries = (handoverEntries ?? []) as HandoverEntry[];
   const source = sourceData as unknown as Activity | null;
   const editable = profile?.role === "admin" && activity.status !== "archived" && preview !== "1";
   const tasks = activity.phases.flatMap((phase) => phase.tasks).sort((a, b) => a.position - b.position);
+  const memberRows = (members ?? []) as Member[];
+  const memberRoles = memberRows.filter((member) => member.profile_id === user?.id && member.is_active).map((member) => member.department_role).filter(Boolean);
+  const ownerDepartment = resolvedDepartment(activity.department, activity.name);
+  const canCreateCollaboration = profile?.role === "admin" || memberRoles.includes(ownerDepartment);
+  const collaborationRequests = (collaborationRows ?? []) as CollaborationRequest[];
+  const canUpdateCollaboration = (request: CollaborationRequest) => profile?.role === "admin" || memberRoles.includes(request.owner_department) || memberRoles.includes(request.support_department);
 
   if (activity.status === "archived") return <ArchivedActivityView activity={activity} editable={profile?.role === "admin" && preview !== "1"} />;
 
@@ -84,6 +94,23 @@ export default async function ActivityDetailPage({ params, searchParams }: { par
       </section>
       {activity.handover_entries.length > 0 && <section className="handover-entries-section"><h2>活動交接內容</h2>{activity.handover_entries.map((entry) => <article className="handover-entry-card" key={entry.id}><small>{entry.kind.toUpperCase()} · {new Date(entry.created_at).toLocaleDateString("zh-TW")}</small><p>{entry.content}</p></article>)}</section>}
 
+      <section className="collaboration-section">
+        <div className="detail-hero"><SectionHeading label="CROSS-UNIT WORK" title="跨股協作" description="集中記錄協助需求、回覆與處理進度。" /></div>
+        {collaborationRequests.length ? collaborationRequests.map((request) => <article className="detail-task" key={request.id}>
+          <div className="task-main"><small>{request.owner_department} → {request.support_department} · {request.requested_date || "未設定日期"}</small><h3>{request.description}</h3>{request.note && <p>{request.note}</p>}</div>
+          <div className="task-side"><span>{request.status}</span>
+            {user && canUpdateCollaboration(request) && activity.status !== "archived" && <form action={updateCollaborationStatus} className="inline-create-form small"><input type="hidden" name="requestId" value={request.id} /><input type="hidden" name="activityId" value={activity.id} /><select name="status" defaultValue={request.status}><option>待確認</option><option>已確認</option><option>本屆不需要</option></select><input name="note" defaultValue={request.note ?? ""} placeholder="更新處理說明" /><button>更新進度</button></form>}
+          </div>
+        </article>) : <p className="empty-inline">目前沒有跨股協作需求。</p>}
+        {user && canCreateCollaboration && activity.status !== "archived" && <form action={createCollaborationRequest} className="admin-form collaboration-create-form">
+          <input type="hidden" name="activityId" value={activity.id} /><input type="hidden" name="ownerDepartment" value={ownerDepartment} />
+          <label>需要協助的股別<select name="supportDepartment" required defaultValue=""><option value="" disabled>選擇協助股別</option>{workDepartments.filter((department) => department !== ownerDepartment).map((department) => <option key={department}>{department}</option>)}</select></label>
+          <label>協助事項<input name="description" required maxLength={240} placeholder="說明需要協助的內容" /></label>
+          <label>希望完成日期<input name="requestedDate" type="date" /></label>
+          <label>補充說明<input name="note" maxLength={1000} placeholder="可留空" /></label>
+          <button className="button primary">提出協作需求</button>
+        </form>}
+      </section>
       <section className="phase-stack">
         {activity.phases.map((phase, phaseIndex) => (
           <details className="phase-block" key={phase.id}>
