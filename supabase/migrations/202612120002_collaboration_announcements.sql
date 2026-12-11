@@ -6,7 +6,7 @@ drop policy if exists "public visitors can read announcements" on public.announc
 create policy "public visitors can read published announcements"
 on public.announcements for select to anon using (is_published = true);
 
-create or replace function public.is_active_collaboration_member(target_department text)
+create or replace function public.is_active_collaboration_member(target_department text, target_activity_id uuid)
 returns boolean
 language sql
 stable
@@ -15,32 +15,33 @@ set search_path = ''
 as $$
   select exists (
     select 1 from public.members member
+    join public.activities activity on activity.id = target_activity_id and activity.term_id = member.term_id
     where member.profile_id = auth.uid()
       and member.is_active
       and lower(trim(coalesce(member.department_role, ''))) = lower(trim(target_department))
   );
 $$;
-revoke all on function public.is_active_collaboration_member(text) from public;
-grant execute on function public.is_active_collaboration_member(text) to authenticated;
+revoke all on function public.is_active_collaboration_member(text, uuid) from public;
+grant execute on function public.is_active_collaboration_member(text, uuid) to authenticated;
 
 create policy "owner department members can create collaboration requests"
 on public.collaboration_requests for insert to authenticated
 with check (
   public.is_admin()
-  or public.is_active_collaboration_member(owner_department)
+  or public.is_active_collaboration_member(owner_department, activity_id)
 );
 
 create policy "involved department members can update collaboration requests"
 on public.collaboration_requests for update to authenticated
 using (
   public.is_admin()
-  or public.is_active_collaboration_member(owner_department)
-  or public.is_active_collaboration_member(support_department)
+  or public.is_active_collaboration_member(owner_department, activity_id)
+  or public.is_active_collaboration_member(support_department, activity_id)
 )
 with check (
   public.is_admin()
-  or public.is_active_collaboration_member(owner_department)
-  or public.is_active_collaboration_member(support_department)
+  or public.is_active_collaboration_member(owner_department, activity_id)
+  or public.is_active_collaboration_member(support_department, activity_id)
 );
 
 create or replace function public.guard_collaboration_request_identity()
