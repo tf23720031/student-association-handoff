@@ -30,10 +30,9 @@ function createDemoClient() {
 export async function createClient() {
   const cookieStore = await cookies();
 
-  // Demo sessions are isolated from Supabase in every environment. Their cookie
-  // only enables this empty read-only client and never grants a database role.
-  if (cookieStore.get("demo_session")?.value === "1" ||
-      (process.env.NODE_ENV !== "production" && (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY))) {
+  // In local development without Supabase credentials, keep the read-only preview.
+  // Production visitors use the Supabase anon role and database RLS policies.
+  if (process.env.NODE_ENV !== "production" && (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)) {
     return createDemoClient();
   }
 

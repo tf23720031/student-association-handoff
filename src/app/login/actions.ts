@@ -60,14 +60,7 @@ export async function resendConfirmation(formData: FormData) {
 }
 
 export async function enterDemo() {
-  const cookieStore = await cookies();
-  cookieStore.set("demo_session", "1", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 8,
-  });
+  (await cookies()).delete("demo_session");
   redirect("/activities");
 }
 

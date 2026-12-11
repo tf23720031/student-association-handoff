@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { logout } from "@/app/login/actions";
 
-export function AppHeader({ name, role }: { name: string; role: string }) {
+export function AppHeader({ name, role, authenticated }: { name: string; role: string; authenticated: boolean }) {
   const active = (_href: string) => false;
   return (
     <header className="app-header">
@@ -18,8 +18,10 @@ export function AppHeader({ name, role }: { name: string; role: string }) {
         <Link href="/history" className={active("/history") ? "is-active" : ""}>交接紀錄</Link>
       </nav>
       <div className="account">
-        <span><b>{name}</b><small>{role === "admin" ? "管理者" : "一般成員"}</small></span>
-        <form action={logout}><button aria-label="登出">↗</button></form>
+        {authenticated ? <>
+          <span><b>{name}</b><small>{role === "admin" ? "管理者" : "一般成員"}</small></span>
+          <form action={logout}><button aria-label="登出">↗</button></form>
+        </> : <Link className="button ghost" href="/login">登入以編輯</Link>}
       </div>
     </header>
   );

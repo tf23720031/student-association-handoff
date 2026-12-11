@@ -19,7 +19,7 @@ type Task = {
   status: string; priority: string; deadline_type: string | null; fixed_deadline: string | null;
   position: number;
   relative_days: number | null; deadline_anchor: string | null; anchor_schedule_item_id: string | null; anchor_task_id: string | null;
-  assignments: { members: { id: string; name: string } | null }[]; experiences: Experience[];
+  assignments?: { members: { id: string; name: string } | null }[]; experiences: Experience[];
   task_checklist_items: ChecklistItem[];
   task_dependencies: { depends_on: { id: string; name: string; status: string } | null }[];
 };
@@ -42,26 +42,24 @@ export default async function ActivityDetailPage({ params, searchParams }: { par
   const { id } = await params;
   const { created, preview } = await searchParams;
   const supabase = await createClient();
-  const [{ data }, { data: { user } }] = await Promise.all([
-    supabase.from("activities").select(`
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data } = await supabase.from("activities").select(`
       id, term_id, source_activity_id, name, department, description, status, activity_date, terms(name, ordinal),
       activity_schedule_items(id, source_schedule_item_id, name, starts_at, ends_at, venue, note, position),
       phases(id, name, description, position, tasks(
         id, source_task_id, name, category, description, status, priority, deadline_type, fixed_deadline, relative_days,
         deadline_anchor, anchor_schedule_item_id, anchor_task_id, position,
-        assignments(members(id, name)), experiences(id, task_id, kind, content),
+        ${user ? "assignments(members(id, name))," : ""} experiences(id, task_id, kind, content),
         task_checklist_items(id, content, is_completed, position),
         task_dependencies!task_dependencies_task_id_fkey(depends_on:tasks!task_dependencies_depends_on_task_id_fkey(id, name, status))
       )), equipment(id, source_equipment_id, name, quantity, is_confirmed, note, source, preparation_status),
       document_links(id, name, url, document_type, description, handover_note), experiences(id, task_id, kind, content)
-    `).eq("id", id).order("position", { referencedTable: "activity_schedule_items", ascending: true }).order("position", { referencedTable: "phases", ascending: true }).single(),
-    supabase.auth.getUser(),
-  ]);
+    `).eq("id", id).order("position", { referencedTable: "activity_schedule_items", ascending: true }).order("position", { referencedTable: "phases", ascending: true }).single();
   if (!data) notFound();
   const activity = data as unknown as Activity;
   const [{ data: profile }, { data: members }, { data: sourceData }, { data: handoverEntries }] = await Promise.all([
     user ? supabase.from("profiles").select("role").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from("members").select("id, name").eq("term_id", activity.term_id).order("name"),
+    user ? supabase.from("members").select("id, name").eq("term_id", activity.term_id).order("name") : Promise.resolve({ data: [] }),
     activity.source_activity_id ? supabase.from("activities").select(`
       id, name, department, activity_date, terms(name, ordinal),
       activity_schedule_items(id, name, starts_at, ends_at, venue, note, position),
@@ -91,7 +89,7 @@ export default async function ActivityDetailPage({ params, searchParams }: { par
           <details className="phase-block" key={phase.id}>
             <summary><span>{String(phaseIndex + 1).padStart(2, "0")}</span><div><small>PHASE</small><h2>{phase.name}</h2><p>{phase.description}</p></div><b>＋</b></summary>
             <div className="phase-tasks">
-              {phase.tasks.sort((a, b) => a.position - b.position).map((task) => <TaskCard key={task.id} task={task} activity={activity} members={(members ?? []) as Member[]} editable={editable} source={source} allTasks={tasks} />)}
+              {phase.tasks.sort((a, b) => a.position - b.position).map((task) => <TaskCard key={task.id} task={task} activity={activity} members={(members ?? []) as Member[]} editable={editable} authenticated={Boolean(user)} source={source} allTasks={tasks} />)}
             </div>
             {editable && <form action={createTask} className="inline-create-form"><input type="hidden" name="activityId" value={activity.id} /><input type="hidden" name="phaseId" value={phase.id} /><input name="category" placeholder="工作分類" /><input name="name" placeholder="新增工作名稱" required /><input name="description" placeholder="工作說明" /><button>新增工作</button></form>}
           </details>
@@ -110,7 +108,7 @@ function ArchivedActivityView({ activity, editable }: { activity: Activity; edit
   </main>;
 }
 
-function TaskCard({ task, activity, members, editable, source, allTasks }: { task: Task; activity: Activity; members: Member[]; editable: boolean; source: Activity | null; allTasks: Task[] }) {
+function TaskCard({ task, activity, members, editable, authenticated, source, allTasks }: { task: Task; activity: Activity; members: Member[]; editable: boolean; authenticated: boolean; source: Activity | null; allTasks: Task[] }) {
   const waiting = task.task_dependencies.map((item) => item.depends_on).filter((item) => item && item.status !== "completed");
   const previousTask = source?.phases.flatMap((phase) => phase.tasks).find((item) => item.id === task.source_task_id);
   return <div id={`task-${task.id}`} className="detail-task">
@@ -123,8 +121,8 @@ function TaskCard({ task, activity, members, editable, source, allTasks }: { tas
       {editable && <details className="edit-disclosure"><summary>修改工作內容</summary><form action={updateTask} className="admin-form task-edit"><input type="hidden" name="activityId" value={activity.id} /><input type="hidden" name="taskId" value={task.id} /><label>名稱<input name="name" defaultValue={task.name} required /></label><label>分類<input name="category" defaultValue={task.category ?? ""} /></label><label>優先序<select name="priority" defaultValue={task.priority}><option value="low">低</option><option value="medium">中</option><option value="high">高</option><option value="urgent">緊急</option></select></label><label className="span-all">說明<textarea name="description" defaultValue={task.description ?? ""} /></label><label>期限類型<select name="deadlineMode" defaultValue={task.deadline_type === "fixed_date" ? "fixed" : task.deadline_type ? "relative" : "none"}><option value="none">未設定</option><option value="fixed">固定日期</option><option value="relative">相對期限</option></select></label><label>固定日期<input type="date" name="fixedDeadline" defaultValue={task.fixed_deadline ?? ""} /></label><label>相對天數<input type="number" name="relativeDays" defaultValue={task.relative_days ?? 0} /></label><label>相對基準<select name="deadlineAnchor" defaultValue={task.deadline_anchor ?? "activity_start"}><option value="activity_start">活動開始</option><option value="activity_end">活動結束</option><option value="schedule_item">指定日程</option><option value="task_completion">指定工作完成</option></select></label><label>指定日程<select name="anchorScheduleItemId" defaultValue={task.anchor_schedule_item_id ?? ""}><option value="">未指定</option>{activity.activity_schedule_items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>指定工作<select name="anchorTaskId" defaultValue={task.anchor_task_id ?? ""}><option value="">未指定</option>{allTasks.filter((item) => item.id !== task.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><button>儲存工作</button></form></details>}
       {editable && <form action={createChecklistItem} className="inline-create-form small"><input type="hidden" name="activityId" value={activity.id} /><input type="hidden" name="taskId" value={task.id} /><input name="content" placeholder="新增執行步驟" required /><button>新增步驟</button></form>}
     </div>
-    <div className="task-side"><span>{formatDeadline(task, activity.activity_date)}</span><small>{task.assignments.map((item) => item.members?.name).filter(Boolean).join("、") || "待分配"}</small>
-      {activity.status !== "archived" && <form action={updateTaskStatus}><input type="hidden" name="taskId" value={task.id} /><input type="hidden" name="activityId" value={activity.id} /><input type="hidden" name="status" value={task.status === "completed" ? "todo" : "completed"} /><button className="task-complete-button">{task.status === "completed" ? "改回待確認" : "標記已處理"}</button></form>}
+    <div className="task-side"><span>{formatDeadline(task, activity.activity_date)}</span><small>{authenticated ? (task.assignments ?? []).map((item) => item.members?.name).filter(Boolean).join("、") || "待分配" : "登入後查看個人分工"}</small>
+      {authenticated && activity.status !== "archived" && <form action={updateTaskStatus}><input type="hidden" name="taskId" value={task.id} /><input type="hidden" name="activityId" value={activity.id} /><input type="hidden" name="status" value={task.status === "completed" ? "todo" : "completed"} /><button className="task-complete-button">{task.status === "completed" ? "改回待確認" : "標記已處理"}</button></form>}
       {editable && <form action={setTaskAssignee}><input type="hidden" name="taskId" value={task.id} /><input type="hidden" name="activityId" value={activity.id} /><select name="memberId" defaultValue={task.assignments[0]?.members?.id ?? ""}><option value="">待分配</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select><button>指派</button></form>}
       {editable && <div className="task-admin-buttons"><form action={moveTask}><input type="hidden" name="activityId" value={activity.id} /><input type="hidden" name="taskId" value={task.id} /><input type="hidden" name="direction" value="-1" /><button title="上移">↑</button></form><form action={moveTask}><input type="hidden" name="activityId" value={activity.id} /><input type="hidden" name="taskId" value={task.id} /><input type="hidden" name="direction" value="1" /><button title="下移">↓</button></form><form action={deleteTask}><input type="hidden" name="activityId" value={activity.id} /><input type="hidden" name="taskId" value={task.id} /><button className="danger-button">刪除</button></form></div>}
     </div>

@@ -45,7 +45,7 @@ export function LoginEntry({ error, message, label = "開始使用", showNotice 
         <span className="auth-crest" aria-hidden="true">✧</span>
         <span className="auth-kicker">NCUE IM · 25—26</span>
         <h2 id={`${id}-title`}>{mode === "login" ? "登入帳號" : "註冊帳號"}</h2>
-        <p className="auth-intro">登入後可以查看本屆活動、工作期限、共同月曆和交接紀錄。</p>
+        <p className="auth-intro">瀏覽不需登入。登入後可以更新交接資料、處理工作進度與使用編輯功能。</p>
         <div className="auth-mode-switch" role="tablist" aria-label="帳號操作">
           <button type="button" role="tab" id={`${id}-login`} aria-selected={mode === "login"} aria-controls={`${id}-panel`} className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>登入帳號</button>
           <button type="button" role="tab" id={`${id}-signup`} aria-selected={mode === "signup"} aria-controls={`${id}-panel`} className={mode === "signup" ? "active" : ""} onClick={() => setMode("signup")}>註冊帳號</button>
