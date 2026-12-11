@@ -1,9 +1,13 @@
+"use client";
+
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { logout } from "@/app/login/actions";
 
 export function AppHeader({ name, role, authenticated }: { name: string; role: string; authenticated: boolean }) {
-  const active = (_href: string) => false;
+  const pathname = usePathname();
+  const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   return (
     <header className="app-header">
       <Link href="/activities" className="brand-lockup">
@@ -21,7 +25,7 @@ export function AppHeader({ name, role, authenticated }: { name: string; role: s
       <div className="account">
         {authenticated ? <>
           <span><b>{name}</b><small>{role === "admin" ? "管理者" : "一般成員"}</small></span>
-          <form action={logout}><button aria-label="登出">↗</button></form>
+          <form action={logout}><button className="logout-action" type="submit" aria-label="登出">登出</button></form>
         </> : <Link className="button ghost" href="/login">登入以編輯</Link>}
       </div>
     </header>
