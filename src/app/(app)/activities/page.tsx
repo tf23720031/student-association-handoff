@@ -16,7 +16,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
     <section className="page-title-center poster-index-title" aria-label="Our Team"><h1>Our Team</h1></section>
     <section className="work-group-grid">{workGroups.map((group, index) => <Link className={`work-group-card note-paper note-paper-${index + 1}`} href={`/activities?department=${group.id}`} key={group.id}>
       <img className="work-group-paper" src={`/images/decor/unit-note-assets/note-${String(index + 1).padStart(2, "0")}.png`} alt="" />
-      <small>UNIT · {String(index + 1).padStart(2, "0")}</small><h2>{group.name}</h2><p>查看職位／股別交接內容</p>
+      <h2>{group.name}</h2><p>開啟交接內容 →</p>
     </Link>)}</section>
   </main>;
 
@@ -39,13 +39,13 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
 
   return <main className="page-wrap current-work-page">
     <section className="page-intro"><div><Link className="back-link" href="/activities">← 返回單位總覽</Link><div className="section-heading"><h1>Units</h1></div></div><Link href="/calendar" className="button">查看共同月曆 <span>→</span></Link></section>
-    <section className="handover-selection-heading"><small>OUR TEAM · {currentTerm?.name ?? "本屆"}</small><h2>{selected.name}{chosenActivity ? `｜${chosenActivity.name}` : ""}</h2><p>{chosenActivity ? "查看學長姐為這項活動留下的交接內容。" : "學長姐已發布的交接資料會顯示在這裡。"}</p></section>
+    <section className="handover-selection-heading"><small>OUR TEAM · {currentTerm?.name ?? "本屆"}</small><h2>{selected.name}{chosenActivity ? `｜${chosenActivity.name}` : ""}</h2></section>
     {!sourceTermId && <p className="handover-system-note">目前屆別尚未指定上一屆資料來源，因此暫時沒有可讀取的交接紀錄。</p>}
     {invalidActivitySelection && <p className="handover-system-note">找不到這項活動，請從單位活動清單重新選擇。</p>}
     {sourceTermId && chosenActivity && <><HandoverWorkspace record={activityHandover.record} entries={activityHandover.entries} termId={sourceTermId} departmentId={selected.id} department={selected.name} activityId={chosenActivity.id} activityName={chosenActivity.name} legacyDriveUrl={selected.activities.find((item) => item.name === chosenActivity.name)?.driveUrl} editable={false} returnTo={`/activities?department=${selected.id}&activity=${chosenActivity.id}`} backHref={`/activities?department=${selected.id}`} /><p className="handover-back-to-activities"><Link href={`/activities?department=${selected.id}`}>← 返回{selected.name}活動清單</Link></p></>}
     {sourceTermId && !chosenActivity && !params.activity && <>
       <HandoverWorkspace record={groupHandover.record} entries={groupHandover.entries} termId={sourceTermId} departmentId={selected.id} department={selected.name} editable={false} showWelcome={activities.length > 0 || selected.activities.length > 0} backHref="/activities" returnTo={`/activities?department=${selected.id}`} />
-      {activities.length > 0 && <section className="handover-activity-index"><div className="handover-section-heading"><span>ACTIVITY INDEX</span><h2>活動交接</h2></div><div className="handover-activity-cards">{activities.map((activity, index) => <Link key={activity.id} className="handover-activity-card" href={`/activities?department=${selected.id}&activity=${activity.id}`}><small>{String(index + 1).padStart(2, "0")} · {activity.activity_date?.replaceAll("-", "/") ?? "日期未定"}</small><h3>{activity.name}</h3><p>{activity.description || `${selected.name} 主辦活動交接內容`}</p><span>查看活動交接 →</span></Link>)}</div></section>}
+      {activities.length > 0 && <section className="handover-activity-index"><div className="handover-section-heading"><h2>活動交接</h2></div><div className="handover-activity-cards">{activities.map((activity) => <Link key={activity.id} className="handover-activity-card" href={`/activities?department=${selected.id}&activity=${activity.id}`}><small>{activity.activity_date?.replaceAll("-", "/") ?? "日期未定"}</small><h3>{activity.name}</h3><p>{activity.description || `${selected.name} 主辦活動交接內容`}</p><span>查看活動交接 →</span></Link>)}</div></section>}
     </>}
   </main>;
 }

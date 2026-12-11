@@ -8026,3 +8026,54 @@ body:has(.auth-arch-stage) .global-sound-toggle{top:max(16px,env(safe-area-inset
 .member-access-row small{color:var(--muted);font-size:10px}
 .member-access-row select{width:100%;border:1px solid var(--line);border-radius:9px;background:var(--paper);padding:9px;color:var(--ink)}
 @media(max-width:620px){.member-role-management{margin:30px 12px 0;padding:16px}.member-access-row{grid-template-columns:1fr 1fr}.member-access-row div{grid-column:1/-1}.member-access-row button{width:100%}}
+
+/* Modal layers are portaled to body to escape page stacking and overflow contexts. */
+.calendar-modal-backdrop,
+.announcement-modal-backdrop{
+  position:fixed!important;inset:0!important;z-index:2147483647!important;
+  display:grid!important;place-items:center!important;padding:20px!important;
+  overflow:auto!important;background:rgba(63,34,47,.42)!important;
+  backdrop-filter:blur(5px);
+}
+.calendar-modal{z-index:1!important;max-height:min(90dvh,760px)!important;overflow:auto!important}
+.announcement-create-trigger{
+  flex:0 0 auto;border:1px solid #cb7897;border-radius:999px;
+  padding:13px 22px;background:linear-gradient(135deg,#e78eac,#c96d91);
+  box-shadow:0 8px 18px rgba(177,77,116,.22);color:#fff;font-family:inherit;font-size:13px;font-weight:600;
+  white-space:nowrap;cursor:pointer
+}
+.announcement-create-trigger:hover{filter:brightness(1.04)}
+.announcement-modal{
+  position:relative;width:min(680px,100%);max-height:calc(100dvh - 40px);overflow:auto;
+  padding:34px 30px 28px;border:1px solid #dda4b9;border-radius:24px;
+  background:#fffafd;box-shadow:0 30px 90px rgba(74,42,55,.32)
+}
+.announcement-modal h2{margin:0 38px 20px 0;color:#503c42;font:700 25px/1.3 "Noto Serif TC",serif}
+.announcement-modal-close{
+  position:absolute;top:15px;right:16px;width:34px;height:34px;border:1px solid #e2b5c5;
+  border-radius:50%;background:#fff;color:#a8486e;font-size:22px;cursor:pointer
+}
+.announcement-modal form{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0;border:0}
+.announcement-modal form input,.announcement-modal form select,.announcement-modal form textarea{
+  min-width:0;width:100%;border:1px solid #e3c4cf;border-radius:11px;background:#fffdfd;
+  padding:11px 12px;color:#624c55;font:inherit
+}
+.announcement-modal form textarea{grid-column:1/-1;min-height:116px;resize:vertical}
+.announcement-modal form .form-row{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.announcement-modal form .form-row label{display:grid;gap:6px}
+.announcement-modal form .form-row input[type="checkbox"]{width:auto}
+.announcement-modal form .assistance-checks{grid-column:1/-1}
+.announcement-modal form button{grid-column:1/-1;justify-self:start}
+@media(max-width:620px){
+  .announcement-modal-backdrop{padding:12px!important}
+  .announcement-modal{max-height:calc(100dvh - 24px);padding:30px 18px 22px}
+  .announcement-modal form,.announcement-modal form .form-row{grid-template-columns:1fr}
+}
+
+/* Cleaner section hierarchy and department-grouped member list. */
+.handover-section-heading h2{margin:0!important}
+.overview-panel-heading h2{margin-top:0!important}
+.member-department-groups{display:grid;gap:26px}
+.member-department-group>h2{margin:0 0 10px;padding:0 0 8px;border-bottom:1px solid rgba(190,119,146,.34);color:var(--ink);font:700 19px/1.4 "Noto Serif TC",serif}
+.member-department-group .phase-stack{margin-top:0}
+.member-department-group .phase-block summary h3{margin:0;color:var(--ink);font:600 18px/1.4 "Noto Serif TC",serif}

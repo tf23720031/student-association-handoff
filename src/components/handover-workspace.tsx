@@ -55,7 +55,7 @@ export function HandoverWorkspace(props: Props) {
     </div>
 
     {props.showWelcome && <section className="handover-welcome-section">
-      <div className="handover-section-heading"><span>01 · A NOTE FOR THE NEXT TEAM</span><h2>給下一屆的話</h2></div>
+      <div className="handover-section-heading"><h2>給下一屆的話</h2></div>
       {props.editable ? <form action={saveWelcomeMessage} className="handover-welcome-form">
         <input type="hidden" name="recordId" value={record.id} />
         <textarea name="welcomeMessage" defaultValue={record.welcome_message} rows={3} maxLength={4000} placeholder="寫一段給下一屆幹部的話（選填）" />
@@ -67,7 +67,7 @@ export function HandoverWorkspace(props: Props) {
     {props.editable ? <DriveEditor record={record} legacyDriveUrl={props.legacyDriveUrl} /> : driveUrl ? <a className="handover-drive-link" href={driveUrl} target="_blank" rel="noopener noreferrer">查看雲端交接資料夾 <span aria-hidden="true">↗</span></a> : <div className="handover-drive-empty">尚未設定雲端資料夾</div>}
 
     <section className="handover-note-section">
-      <div className="handover-section-heading"><span>02 · NOTES</span><h2>交接便條</h2></div>
+      <div className="handover-section-heading"><h2>交接便條</h2></div>
       {notes.length ? <div className="handover-note-list">{notes.map((entry) => { const sameKind = notes.filter((item) => item.kind === entry.kind); return <EntryCard key={entry.id} entry={entry} index={sameKind.findIndex((item) => item.id === entry.id)} rows={sameKind.length} recordId={record.id} editable={props.editable} />; })}</div> : !props.editable && <p className="handover-empty-inline">學長姐還沒有留下交接小紙條 ♡</p>}
       {props.editable && <form action={addHandoverEntry} className="handover-add-note-form">
         <input type="hidden" name="recordId" value={record.id} /><input type="hidden" name="kind" value="note" />
@@ -77,7 +77,7 @@ export function HandoverWorkspace(props: Props) {
     </section>
 
     <section className="handover-timeline-section">
-      <div className="handover-section-heading"><span>03 · TIMELINE</span><h2>時間流程表</h2></div>
+      <div className="handover-section-heading"><h2>時間流程表</h2></div>
       {workflow.length ? <div className="handover-timeline-list">{workflow.map((entry) => { const sameKind = workflow.filter((item) => item.kind === entry.kind); return <WorkflowRow key={entry.id} entry={entry} index={sameKind.findIndex((item) => item.id === entry.id)} rows={sameKind.length} recordId={record.id} editable={props.editable} />; })}</div> : !props.editable && <p className="handover-empty-inline">尚未整理流程項目。</p>}
       {props.editable && <form action={addHandoverEntry} className="handover-workflow-add">
         <input type="hidden" name="recordId" value={record.id} /><input type="hidden" name="kind" value="workflow" />

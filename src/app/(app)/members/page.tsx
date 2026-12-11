@@ -22,31 +22,39 @@ export default async function MembersPage() {
     supabase.from("profiles").select("id, display_name, department_role, role").order("display_name"),
   ]);
   const accountOptions = (profiles ?? []) as Profile[];
+  const memberRows = (members ?? []) as Member[];
+  const memberGroups = [
+    ...departments.filter((department) => memberRows.some((member) => member.department_role === department)),
+    ...Array.from(new Set(memberRows.map((member) => member.department_role || "未分類"))).filter((department) => !departments.includes(department)),
+  ];
   return <main className="page-wrap members-page">
     <section className="page-title-center"><h1>Members</h1></section>
-    <section className="detail-hero"><h2>第 {term.ordinal} 屆成員</h2><p>管理名單、股別與登入帳號連結。</p></section>
+    <section className="detail-hero"><h2>第 {term.ordinal} 屆成員</h2></section>
     <form action={createMember} className="admin-form member-create-form">
       <label>姓名<input name="name" required maxLength={80} /></label>
       <label>股別／職位<select name="departmentRole"><option value="">尚未設定</option>{departments.map((item) => <option key={item}>{item}</option>)}</select></label>
       <label>登入帳號<select name="profileId"><option value="">尚未連結</option>{accountOptions.map((item) => <option key={item.id} value={item.id}>{item.display_name}{item.department_role ? ` · ${item.department_role}` : ""}</option>)}</select></label>
       <button className="button primary" type="submit">新增成員</button>
     </form>
-    <section className="phase-stack">
-      {((members ?? []) as Member[]).map((member) => <details className="phase-block" key={member.id}>
-        <summary><span>{member.is_active ? "在任" : "停用"}</span><div><small>{member.department_role || "未設定股別"}</small><h2>{member.name}</h2></div><b>編輯</b></summary>
-        <form action={updateMember} className="admin-form member-edit-form">
-          <input type="hidden" name="memberId" value={member.id} />
-          <label>姓名<input name="name" defaultValue={member.name} required maxLength={80} /></label>
-          <label>股別／職位<select name="departmentRole" defaultValue={member.department_role ?? ""}><option value="">尚未設定</option>{departments.map((item) => <option key={item}>{item}</option>)}</select></label>
-          <label>登入帳號<select name="profileId" defaultValue={member.profile_id ?? ""}><option value="">尚未連結</option>{accountOptions.map((item) => <option key={item.id} value={item.id}>{item.display_name}{item.department_role ? ` · ${item.department_role}` : ""}</option>)}</select></label>
-          <label>成員狀態<select name="isActive" defaultValue={String(member.is_active)}><option value="true">在任</option><option value="false">停用</option></select></label>
-          <button className="button" type="submit">儲存成員資料</button>
-        </form>
-      </details>)}
-      {!members?.length && <p className="empty-inline">目前屆別還沒有成員，使用上方表單新增。</p>}
+    <section className="member-department-groups" aria-label="依股別分類的成員">
+      {memberGroups.map((department) => <section className="member-department-group" key={department}>
+        <h2>{department}</h2>
+        <div className="phase-stack">{memberRows.filter((member) => (member.department_role || "未分類") === department).map((member) => <details className="phase-block" key={member.id}>
+          <summary><span>{member.is_active ? "在任" : "停用"}</span><div><h3>{member.name}</h3></div><b>編輯</b></summary>
+          <form action={updateMember} className="admin-form member-edit-form">
+            <input type="hidden" name="memberId" value={member.id} />
+            <label>姓名<input name="name" defaultValue={member.name} required maxLength={80} /></label>
+            <label>股別／職位<select name="departmentRole" defaultValue={member.department_role ?? ""}><option value="">尚未設定</option>{departments.map((item) => <option key={item}>{item}</option>)}</select></label>
+            <label>登入帳號<select name="profileId" defaultValue={member.profile_id ?? ""}><option value="">尚未連結</option>{accountOptions.map((item) => <option key={item.id} value={item.id}>{item.display_name}{item.department_role ? ` · ${item.department_role}` : ""}</option>)}</select></label>
+            <label>成員狀態<select name="isActive" defaultValue={String(member.is_active)}><option value="true">在任</option><option value="false">停用</option></select></label>
+            <button className="button" type="submit">儲存成員資料</button>
+          </form>
+        </details>)}</div>
+      </section>)}
+      {!memberRows.length && <p className="empty-inline">目前屆別還沒有成員，使用上方表單新增。</p>}
     </section>
     <section className="member-role-management">
-      <div className="detail-hero"><h2>帳號權限</h2><p>設定哪些帳號可以管理成員、公告與工作架構。</p></div>
+      <div className="detail-hero"><h2>帳號權限</h2></div>
       <div className="member-access-list">{accountOptions.map((account) => <form action={setProfileRole} className="member-access-row" key={account.id}>
         <input type="hidden" name="profileId" value={account.id} />
         <div><strong>{account.display_name}</strong><small>{account.department_role || "尚未設定職位"} · {account.role === "admin" ? "管理員" : "一般成員"}</small></div>
