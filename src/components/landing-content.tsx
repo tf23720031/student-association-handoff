@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { LoginEntry } from "@/components/login-entry";
 
 const operationSteps = [
@@ -231,7 +232,7 @@ export function LandingContent() {
         <div className="ready-heart-right">
           <span className="ready-heart-kicker">Let&apos;s Begin</span>
           <p>下一頁，換我們一起寫。</p>
-          <LoginEntry label="開始使用" className="login-entry-journal" />
+          <Link href="/activities" className="login-entry login-entry-journal">開始使用 <span aria-hidden="true">→</span></Link>
         </div>
       </div>
       </div>
