@@ -2,11 +2,13 @@
 -- Existing update/delete policies remain administrator-only.
 
 grant insert on public.announcements to authenticated;
+drop policy if exists "authenticated members can create announcements" on public.announcements;
 create policy "authenticated members can create announcements"
 on public.announcements for insert to authenticated
 with check (auth.uid() is not null);
 
 grant insert on public.activities to authenticated;
+drop policy if exists "authenticated members can create current-term activities" on public.activities;
 create policy "authenticated members can create current-term activities"
 on public.activities for insert to authenticated
 with check (
