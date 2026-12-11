@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import { LoginEntry } from "@/components/login-entry";
 import { LandingContent } from "@/components/landing-content";
 import { TimeSticker } from "@/components/y2k-effects";
@@ -32,7 +33,7 @@ export default async function LoginPage({
           <span className="brand-copy"><strong>NCUE IM</strong><small>STUDENT ASSOCIATION</small></span>
         </a>
         <TimeSticker />
-        <nav aria-label="首頁導覽"><a href="#about">專案理念</a><a href="#operation">如何運作</a><LoginEntry error={notice.error} message={notice.message} showNotice className="login-entry-journal" /></nav>
+        <nav aria-label="首頁導覽"><a href="#about">專案理念</a><a href="#operation">如何運作</a><LoginEntry error={notice.error} message={notice.message} showNotice label="登入編輯" className="login-entry-journal" /></nav>
       </header>
       <div className="landing-page-card">
         <section className="login-story" id="top">
@@ -56,7 +57,7 @@ export default async function LoginPage({
             <span>資管系學會</span>
             <span>跨股協作與換屆交接平台</span>
           </h1>
-          <div className="hero-cta hero-reveal nitro-burst"><LoginEntry error={notice.error} message={notice.message} label="開始使用" className="login-entry-journal" /></div>
+          <div className="hero-cta hero-reveal nitro-burst"><Link href="/activities" className="login-entry login-entry-journal">開始使用 <span aria-hidden="true">→</span></Link></div>
           <div className="login-art hero-art hero-invitation-art" aria-label="粉玫瑰色信封與邀請信">
             <Image className="hero-invitation-envelope" src="/images/hero-theatre-invitation-letter.webp" alt="粉玫瑰色信封、邀請信紙與火漆印" width={1125} height={1536} priority />
           </div>
